@@ -22,3 +22,22 @@ jobs:
           bin="$(swift build -c release --show-bin-path)/photos-bridge"
           "$bin" 2>usage.txt && exit 1
           grep -F 'Usage: photos-bridge' usage.txt
+      - name: Package the unsigned test app
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          mkdir -p 'dist/Apple Photos Bridge.app/Contents/MacOS'
+          cp support/Info.plist 'dist/Apple Photos Bridge.app/Contents/'
+          cp "$(swift build -c release --show-bin-path)/photos-bridge" 'dist/Apple Photos Bridge.app/Contents/MacOS/'
+          test -x 'dist/Apple Photos Bridge.app/Contents/MacOS/photos-bridge'
+          (cd dist && /usr/bin/ditto -c -k --keepParent 'Apple Photos Bridge.app' photos-bridge-unsigned-macos.zip &&
+            /usr/bin/shasum -a 256 photos-bridge-unsigned-macos.zip > SHA256SUMS.txt)
+      - name: Upload unsigned test artifact (not a release)
+        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: photos-bridge-unsigned-macos-test
+          path: |
+            dist/photos-bridge-unsigned-macos.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7

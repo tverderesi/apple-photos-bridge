@@ -47,7 +47,24 @@ public enum LocalOriginalSpool {
         }
 
         try await writeOriginal(temp)
-        let reader = try FileHandle(forReadingFrom: temp)
+        let digest = try LocalFileDigest.hash(temp)
+        let final = folder.appendingPathComponent("original")
+        try FileManager.default.moveItem(at: temp, to: final)
+        let resultManifest = StagedResource(
+            objectKey: key,
+            sha256: digest.sha256,
+            byteCount: digest.byteCount, directoryName: folderName
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        try encoder.encode(resultManifest).write(to: folder.appendingPathComponent("receipt.json"), options: .withoutOverwriting)
+        committed = true
+        return resultManifest
+    }
+}
+enum LocalFileDigest {
+    static func hash(_ file: URL) throws -> (sha256: String, byteCount: Int) {
+        let reader = try FileHandle(forReadingFrom: file)
         defer { try? reader.close() }
         var hasher = SHA256()
         var byteCount = 0
@@ -56,18 +73,7 @@ public enum LocalOriginalSpool {
             byteCount += chunk.count
         }
         guard byteCount > 0 else { throw StageError.emptyResource }
-        let final = folder.appendingPathComponent("original")
-        try FileManager.default.moveItem(at: temp, to: final)
-        let resultManifest = StagedResource(
-            objectKey: key,
-            sha256: hasher.finalize().map { String(format: "%02x", $0) }.joined(),
-            byteCount: byteCount, directoryName: folderName
-        )
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        try encoder.encode(resultManifest).write(to: folder.appendingPathComponent("receipt.json"), options: .withoutOverwriting)
-        committed = true
-        return resultManifest
+        return (hasher.finalize().map { String(format: "%02x", $0) }.joined(), byteCount)
     }
 }
 #endif

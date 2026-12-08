@@ -69,7 +69,8 @@ struct PhotoKitLibrary: ReadOnlyLibrary, OriginalStager {
             let resources = PHAssetResource.assetResources(for: asset).enumerated().compactMap { index, resource -> OriginalResource? in
                 original(index, resource)
             }
-            return Photo(id: opaqueID("asset", asset.localIdentifier), mediaType: mediaType, resources: resources)
+            return Photo(id: opaqueID("asset", asset.localIdentifier), mediaType: mediaType, resources: resources,
+                         isLivePhoto: asset.mediaSubtypes.contains(.photoLive))
         }
     }
 
@@ -99,9 +100,7 @@ struct PhotoKitLibrary: ReadOnlyLibrary, OriginalStager {
             throw StageError.invalidSelection
         }
 
-        let keyParts = [selection.photoID, String(index), String(selection.resource.kind), selection.resource.contentType]
-        let key = opaqueID("resource", keyParts.joined(separator: "/"))
-        return try await LocalOriginalSpool.stage(key: key, in: directory) { temp in
+        return try await LocalOriginalSpool.stage(key: selection.objectKey, in: directory) { temp in
             let options = PHAssetResourceRequestOptions()
             options.isNetworkAccessAllowed = false
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in

@@ -10,7 +10,7 @@
 
 ## What to build next
 
-First make the manual preview and approval flow usable without real cloud credentials. Then add an **album receipt** that accounts for each original and companion resource as verified, pending, unavailable, or conflicted. A **Live Photo pair** must stay distinguishable as an image and its companion video: a receipt cannot mark the pair complete until both are accounted for. These are future product milestones, not claims that real Photos or cloud behavior has been verified.
+First make the manual preview and approval flow usable without real cloud credentials. Then add an **album receipt** that accounts for each original and companion resource as verified, pending, unavailable, or conflicted. A **Live Photo pair** must stay distinguishable as an image and its companion video: a receipt cannot mark the pair complete until both are accounted for. The journal can now produce a local album receipt from complete inventory metadata and its verified checkpoints. The preview and review UI, real Photos runtime, and live cloud verification still remain.
 
 ## Delivery order
 

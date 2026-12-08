@@ -28,6 +28,15 @@ public enum StageError: String, Error { case invalidSelection, resourceUnavailab
 #if canImport(CryptoKit)
 import CryptoKit
 
+public extension StageSelection {
+    /// Keep the exact existing v1 object identity across staging and receipt evaluation.
+    var objectKey: String {
+        let parts = [photoID, String(resource.index), String(resource.kind), resource.contentType]
+        return SHA256.hash(data: Data(("photos-bridge/v1/resource/" + parts.joined(separator: "/")).utf8))
+            .map { String(format: "%02x", $0) }.joined()
+    }
+}
+
 public enum LocalOriginalSpool {
     public static func stage(key: String, in directory: URL, writeOriginal: (URL) async throws -> Void) async throws -> StagedResource {
         guard key.utf8.count == 64 && key.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else {

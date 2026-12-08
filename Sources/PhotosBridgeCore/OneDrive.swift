@@ -39,7 +39,7 @@ public struct OneDriveAppFolder {
         return r
     }
 
-    public func uploadNewOriginal(bytes file: URL, staged: StagedResource, accessToken: String) async throws -> Receipt {
+    public func uploadNewOriginal(bytes file: URL, staged: StagedResource, accessToken: String, selectedFolderID: String? = nil) async throws -> Receipt {
         guard CopyPlanner.decide(CopyCandidate(objectKey: staged.objectKey, sha256: staged.sha256), existing: nil) == .create,
             staged.byteCount > 0, file.isFileURL else { throw OneDriveError.invalidCandidate }
         #if canImport(CryptoKit)
@@ -54,6 +54,7 @@ public struct OneDriveAppFolder {
         let (folderData, folderResponse) = try await request(graphRequest("/me/drive/special/approot", token: accessToken))
         try accepted(folderResponse.statusCode, expected: [200])
         let folderID = try JSONDecoder().decode(Folder.self, from: folderData).id
+        guard selectedFolderID == nil || folderID == selectedFolderID else { throw OneDriveError.conflict }
         guard !folderID.isEmpty, folderID.utf8.count <= 256,
             folderID.utf8.allSatisfy({ (48...57).contains($0) || (65...90).contains($0) ||
                 (97...122).contains($0) || [33, 45, 95, 46].contains($0) }) else { throw OneDriveError.invalidResponse }

@@ -25,8 +25,9 @@ public struct Photo: Codable, Equatable {
     public let id: String
     public let mediaType: String
     public let resources: [OriginalResource]
-    public init(id: String, mediaType: String, resources: [OriginalResource]) {
-        self.id = id; self.mediaType = mediaType; self.resources = resources
+    public let isLivePhoto: Bool?
+    public init(id: String, mediaType: String, resources: [OriginalResource], isLivePhoto: Bool? = nil) {
+        self.id = id; self.mediaType = mediaType; self.resources = resources; self.isLivePhoto = isLivePhoto
     }
 }
 

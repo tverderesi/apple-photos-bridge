@@ -105,6 +105,14 @@ public actor TransferJournal {
 
     public func checkpoints() -> [TransferCheckpoint] { record.steps }
 
+    #if canImport(CryptoKit)
+    /// Reports only proven results from this journal. It does not request permission, stage or upload.
+    public func albumReceipt(for inventory: AlbumCopyInventory, unavailableKeys: Set<String> = []) throws -> AlbumCopyReceipt {
+        try AlbumCopyReceipt.summarize(inventory: inventory, checkpoints: record.steps, unavailableKeys: unavailableKeys)
+    }
+    #endif
+
+
     /// UI must explicitly display and collect consent for this exact plan/account/folder first.
     public func approve(exact plan: TransferPlan) throws {
         guard !running else { throw TransferFailure.busy }

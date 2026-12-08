@@ -24,3 +24,50 @@ public protocol OriginalStager {
 }
 
 public enum StageError: String, Error { case invalidSelection, resourceUnavailable, invalidDirectory, emptyResource }
+
+#if canImport(CryptoKit)
+import CryptoKit
+
+public enum LocalOriginalSpool {
+    public static func stage(key: String, in directory: URL, writeOriginal: (URL) async throws -> Void) async throws -> StagedResource {
+        guard key.utf8.count == 64 && key.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else {
+            throw StageError.invalidSelection
+        }
+        let destination = directory.resolvingSymlinksInPath()
+        let properties = try destination.resourceValues(forKeys: [.isDirectoryKey])
+        guard properties.isDirectory == true else { throw StageError.invalidDirectory }
+        let folderName = "photos-stage-" + UUID().uuidString.lowercased()
+        let folder = destination.appendingPathComponent(folderName, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false,
+            attributes: [.posixPermissions: 0o700])
+        let temp = folder.appendingPathComponent(".original.partial")
+        var committed = false
+        defer {
+            if !committed { try? FileManager.default.removeItem(at: folder) }
+        }
+
+        try await writeOriginal(temp)
+        let reader = try FileHandle(forReadingFrom: temp)
+        defer { try? reader.close() }
+        var hasher = SHA256()
+        var byteCount = 0
+        while let chunk = try reader.read(upToCount: 1_048_576), !chunk.isEmpty {
+            hasher.update(data: chunk)
+            byteCount += chunk.count
+        }
+        guard byteCount > 0 else { throw StageError.emptyResource }
+        let final = folder.appendingPathComponent("original")
+        try FileManager.default.moveItem(at: temp, to: final)
+        let resultManifest = StagedResource(
+            objectKey: key,
+            sha256: hasher.finalize().map { String(format: "%02x", $0) }.joined(),
+            byteCount: byteCount, directoryName: folderName
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        try encoder.encode(resultManifest).write(to: folder.appendingPathComponent("receipt.json"), options: .withoutOverwriting)
+        committed = true
+        return resultManifest
+    }
+}
+#endif

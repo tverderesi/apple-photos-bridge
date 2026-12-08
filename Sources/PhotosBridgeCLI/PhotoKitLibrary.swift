@@ -99,49 +99,18 @@ struct PhotoKitLibrary: ReadOnlyLibrary, OriginalStager {
             throw StageError.invalidSelection
         }
 
-        let destination = directory.resolvingSymlinksInPath()
-        let properties = try destination.resourceValues(forKeys: [.isDirectoryKey])
-        guard properties.isDirectory == true else { throw StageError.invalidDirectory }
-        let folderName = "photos-stage-" + UUID().uuidString.lowercased()
-        let folder = destination.appendingPathComponent(folderName, isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false,
-            attributes: [.posixPermissions: 0o700])
-        let temp = folder.appendingPathComponent(".original.partial")
-        var committed = false
-        defer {
-            if !committed { try? FileManager.default.removeItem(at: folder) }
-        }
-
-        let options = PHAssetResourceRequestOptions()
-        options.isNetworkAccessAllowed = false
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            PHAssetResourceManager.default().writeData(for: resources[index], toFile: temp, options: options) { error in
-                if error == nil { continuation.resume() }
-                else { continuation.resume(throwing: StageError.resourceUnavailable) }
+        let keyParts = [selection.photoID, String(index), String(selection.resource.kind), selection.resource.contentType]
+        let key = opaqueID("resource", keyParts.joined(separator: "/"))
+        return try await LocalOriginalSpool.stage(key: key, in: directory) { temp in
+            let options = PHAssetResourceRequestOptions()
+            options.isNetworkAccessAllowed = false
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                PHAssetResourceManager.default().writeData(for: resources[index], toFile: temp, options: options) { error in
+                    if error == nil { continuation.resume() }
+                    else { continuation.resume(throwing: StageError.resourceUnavailable) }
+                }
             }
         }
-        let reader = try FileHandle(forReadingFrom: temp)
-        defer { try? reader.close() }
-        var hasher = SHA256()
-        var byteCount = 0
-        while let chunk = try reader.read(upToCount: 1_048_576), !chunk.isEmpty {
-            hasher.update(data: chunk)
-            byteCount += chunk.count
-        }
-        guard byteCount > 0 else { throw StageError.emptyResource }
-        let final = folder.appendingPathComponent("original")
-        try FileManager.default.moveItem(at: temp, to: final)
-        let keyParts = [selection.photoID, String(index), String(selection.resource.kind), selection.resource.contentType]
-        let resultManifest = StagedResource(
-            objectKey: opaqueID("resource", keyParts.joined(separator: "/")),
-            sha256: hasher.finalize().map { String(format: "%02x", $0) }.joined(),
-            byteCount: byteCount, directoryName: folderName
-        )
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        try encoder.encode(resultManifest).write(to: folder.appendingPathComponent("receipt.json"), options: .withoutOverwriting)
-        committed = true
-        return resultManifest
     }
 }
 #else

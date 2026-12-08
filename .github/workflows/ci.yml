@@ -1,0 +1,24 @@
+name: Swift verification
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compile and test without Photos permission
+        run: swift test
+      - name: Validate release binary and manifest without requesting permission
+        run: |
+          swift build -c release
+          plutil -lint support/Info.plist
+          bin="$(swift build -c release --show-bin-path)/photos-bridge"
+          "$bin" 2>usage.txt && exit 1
+          grep -F 'Usage: photos-bridge' usage.txt

@@ -26,6 +26,53 @@ final class GoogleDriveTests: XCTestCase {
         XCTAssertTrue(calls.allSatisfy { $0.httpMethod == "GET" })
     }
 
+    #if canImport(CryptoKit)
+    func testUploadWithReservedIDAndDoNotDuplicateOnRetry() async throws {
+        let parent = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: parent) }
+        let staged = try await LocalOriginalSpool.stage(key: String(repeating: "a", count: 64), in: parent) {
+            try Data("abc".utf8).write(to: $0)
+        }
+        let input = parent.appendingPathComponent(staged.directoryName).appendingPathComponent("original")
+        var sent: [URLRequest] = []
+        var wrote = false
+        let drive = GoogleDriveCreateIdentity { req in
+            sent.append(req)
+            var code = 200
+            var headers: [String: String] = [:]
+            var response = Data()
+            switch req.httpMethod {
+            case "GET":
+                if wrote {
+                    response = try JSONSerialization.data(withJSONObject: ["id": "reserved", "parents": ["folder"],
+                        "size": "3", "sha256Checksum": staged.sha256, "trashed": false])
+                } else { code = 404 }
+            case "POST":
+                headers["Location"] = "https://www.googleapis.com/upload/drive/v3/files?upload_id=fixture"
+            case "PUT":
+                code = 201
+                wrote = true
+            default:
+                XCTFail("Unexpected HTTP method")
+            }
+            return (response, try XCTUnwrap(HTTPURLResponse(url: XCTUnwrap(req.url), statusCode: code,
+                httpVersion: nil, headerFields: headers)))
+        }
+        try await drive.uploadNewOriginal(bytes: input, staged: staged, reservedID: "reserved", selectedFolderID: "folder",
+                                         accessToken: "fixture-token")
+        try await drive.uploadNewOriginal(bytes: input, staged: staged, reservedID: "reserved", selectedFolderID: "folder",
+                                         accessToken: "fixture-token")
+        XCTAssertEqual(sent.map(\.httpMethod), ["GET", "POST", "PUT", "GET", "GET"])
+        XCTAssertNil(sent[2].value(forHTTPHeaderField: "Authorization"))
+        XCTAssertEqual(sent[2].value(forHTTPHeaderField: "Content-Range"), "bytes 0-2/3")
+        let body = try XCTUnwrap(sent[1].httpBody)
+        let metadata = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(metadata["id"] as? String, "reserved")
+        XCTAssertEqual(metadata["parents"] as? [String], ["folder"])
+    }
+    #endif
+
     func testMissingDigestIsNotAConfirmedCopy() async throws {
         let candidate = StagedResource(objectKey: String(repeating: "a", count: 64),
             sha256: String(repeating: "b", count: 64), byteCount: 3, directoryName: "fixture")

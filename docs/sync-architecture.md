@@ -6,7 +6,7 @@ The trusted boundary is Apple's [PhotoKit](https://developer.apple.com/documenta
 
 - A Swift executable with a native PhotoKit read adapter; permission requests are explicit local CLI actions. PhotoKit calls the OS permission scope "read/write" even for this read-only use; this code never submits a Photos change request.
 - Album-scoped, paginated queries for user albums and photo/video resource descriptors. The executable never prints resource bytes, original names, coordinates, full local identifiers, or file paths. Identifiers are scoped to this local library; do not use them to reconcile a different library or Mac.
-- Copy decisions can be tested with synthetic hashes. No Photos resource export, HTTP interface, provider integration, or network upload is active in this version.
+- Copy decisions can be tested with synthetic hashes. The explicit CLI staging command can copy a selected local original to a fresh private staging folder, streaming its checksum and recording a local receipt. No HTTP interface, provider integration, or network upload is active in this version.
 
 ## Copy state machine
 

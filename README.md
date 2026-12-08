@@ -19,6 +19,6 @@ bridge="$app/Contents/MacOS/photos-bridge"
 "$bridge" photos ALBUM_ID 0 20
 ```
 
-Replace `ALBUM_ID` with an ID returned by `albums`. `authorize` is optional and the only command that can request Photos access. Use a disposable Photos library for testing. No writes are implemented even though PhotoKit's OS authorization label includes both read and write privileges. There is no downloadable release or running server yet.
+Replace `ALBUM_ID` with an ID returned by `albums`. `authorize` is optional and the only command that can request Photos access. Use a disposable Photos library for testing. An explicit `stage --confirm-local-copy ALBUM_ID PHOTO_ID INDEX KIND CONTENT_TYPE DIRECTORY` command can copy one original locally into a new private subdirectory and record its SHA-256. It will not request iCloud downloads or overwrite a destination. This does not modify Photos; no Photos writes are implemented even though PhotoKit's OS authorization label includes both read and write privileges. There is no downloadable release or running server yet.
 
 See [the sync design and safety invariants](docs/sync-architecture.md).

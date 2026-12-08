@@ -48,6 +48,17 @@ final class BridgeTests: XCTestCase {
         XCTAssertEqual(asset.resources.first?.contentType, "public.jpeg")
     }
 
+    func testCopyInventoryListsOriginalsWithoutStaging() throws {
+        let fixture = StubLibrary()
+        fixture.permission = .authorized
+        let albumID = String(repeating: "a", count: 64)
+        let inventory = try BrowseLibrary(fixture).inspectCopyInventory(albumID: albumID)
+        XCTAssertEqual(inventory.albumID, albumID)
+        XCTAssertEqual(inventory.resources.first?.resource.contentType, "public.jpeg")
+        XCTAssertEqual(fixture.reads, 1)
+        XCTAssertEqual(fixture.prompts, 0)
+    }
+
     func testCopyDecisionsNeverOverwriteAnExistingObject() {
         let key = String(repeating: "a", count: 64)
         let checksum = String(repeating: "b", count: 64)

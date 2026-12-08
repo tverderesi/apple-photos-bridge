@@ -27,7 +27,9 @@ import Glibc
                 }
                 try output(await browser.requestPermissionLocally())
             default:
-                if args.count == 3, args[0] == "albums", let offset = Int(args[1]), let limit = Int(args[2]) {
+                if args.count == 2 && args[0] == "plan" {
+                    try output(browser.inspectCopyInventory(albumID: args[1]))
+                } else if args.count == 3, args[0] == "albums", let offset = Int(args[1]), let limit = Int(args[2]) {
                     try output(browser.albums(offset: offset, limit: limit))
                 } else if args.count == 4, args[0] == "photos", let offset = Int(args[2]), let limit = Int(args[3]) {
                     try output(browser.photos(albumID: args[1], offset: offset, limit: limit))
@@ -37,10 +39,12 @@ import Glibc
                         resource: OriginalResource(index: index, kind: kind, contentType: args[6]))
                     try output(await library.stage(selected, in: URL(fileURLWithPath: args[7], isDirectory: true)))
                 } else {
-                    fail("Usage: photos-bridge status | authorize | albums OFFSET LIMIT | photos ALBUM_ID OFFSET LIMIT | stage --confirm-local-copy ALBUM_ID PHOTO_ID INDEX KIND CONTENT_TYPE DIRECTORY", code: 2)
+                    fail("Usage: photos-bridge status | authorize | albums OFFSET LIMIT | photos ALBUM_ID OFFSET LIMIT | plan ALBUM_ID | stage --confirm-local-copy ALBUM_ID PHOTO_ID INDEX KIND CONTENT_TYPE DIRECTORY", code: 2)
                 }
             }
         } catch let error as LibraryError {
+            fail(error.rawValue, code: 1)
+        } catch let error as InventoryError {
             fail(error.rawValue, code: 1)
         } catch let error as StageError {
             fail(error.rawValue, code: 1)

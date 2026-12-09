@@ -88,6 +88,15 @@ public struct OneDriveTransfer: TransferDriver {
         self.destination = destination; self.api = api; self.originals = originals; self.auth = authorize
         self.remoteVerify = verifyRemote
     }
+    #if canImport(CryptoKit)
+    public init(destination: TransferDestination, api: OneDriveAppFolder, originals: StagedOriginals,
+                authorize: @escaping () async throws -> TransferAuthorization, readback: OneDriveReadback) {
+        self.init(destination: destination, api: api, originals: originals, authorize: authorize) { _, item in
+            try await readback.verify(item, destination: destination, authorization: authorize())
+        }
+    }
+    #endif
+
     public func reserve(_ item: StagedResource) async throws -> String { item.objectKey }
     public func verify(_ id: String, _ item: StagedResource) async throws -> TransferStatus {
         guard destination.provider == .oneDrive, id == item.objectKey else { throw TransferFailure.consentMismatch }

@@ -61,13 +61,8 @@ public actor TransferJournal {
 
     /// Use only an app-owned directory, with one coordinator per manifest. Interprocess arbitration is a UI responsibility.
     public init(plan: TransferPlan, directory: URL) throws {
-        guard directory.isFileURL, (1...1000).contains(plan.originals.count),
-              Self.safeID(plan.destination.accountID), Self.safeID(plan.destination.folderID),
-              Set(plan.originals.map(\.objectKey)).count == plan.originals.count,
-              plan.originals.allSatisfy({
-                  $0.byteCount > 0 && Self.safeID($0.directoryName) &&
-                  CopyPlanner.decide(CopyCandidate(objectKey: $0.objectKey, sha256: $0.sha256), existing: nil) == .create
-              }) else { throw TransferFailure.invalidPlan }
+        guard directory.isFileURL else { throw TransferFailure.invalidPlan }
+        _ = try TransferPlanValidation.totalBytes(of: plan)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])
         let info = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
@@ -88,10 +83,10 @@ public actor TransferJournal {
                       switch entry.state {
                       case .planned: return entry.reservation == nil && entry.receipt == nil
                       case .reserved, .checking, .conflict:
-                          return entry.reservation.map(Self.safeID) == true && entry.receipt == nil
+                          return entry.reservation.map(TransferPlanValidation.safeID) == true && entry.receipt == nil
                       case .verified:
                           guard let receipt = entry.receipt else { return false }
-                          return entry.reservation.map(Self.safeID) == true && Self.matches(receipt, item, plan.destination)
+                          return entry.reservation.map(TransferPlanValidation.safeID) == true && Self.matches(receipt, item, plan.destination)
                       }
                   }) else { throw TransferFailure.invalidJournal }
             record = decoded
@@ -122,6 +117,11 @@ public actor TransferJournal {
         try save(next)
     }
 
+    /// Explicitly confirm the exact immutable plan used to render the local review.
+    public func approve(reviewed review: TransferPlanReview) throws {
+        try approve(exact: review.exactPlan)
+    }
+
     public func run(exact plan: TransferPlan, driver: any TransferDriver) async throws -> [TransferCheckpoint] {
         guard !running else { throw TransferFailure.busy }
         guard record.approved, record.plan == plan, driver.destination == plan.destination else {
@@ -134,7 +134,7 @@ public actor TransferJournal {
             if entry.state == .verified || entry.state == .conflict { continue }
             if entry.state == .planned {
                 let id = try await driver.reserve(item)
-                guard Self.safeID(id) else { throw TransferFailure.invalidReceipt }
+                guard TransferPlanValidation.safeID(id) else { throw TransferFailure.invalidReceipt }
                 entry.reservation = id; entry.state = .reserved
                 try saveStep(entry, at: index)
             }
@@ -185,13 +185,8 @@ public actor TransferJournal {
     }
 
     private static func matches(_ receipt: TransferReceipt, _ item: StagedResource, _ target: TransferDestination) -> Bool {
-        safeID(receipt.remoteID) && receipt.destination == target &&
+        TransferPlanValidation.safeID(receipt.remoteID) && receipt.destination == target &&
             receipt.sha256 == item.sha256 && receipt.byteCount == item.byteCount
     }
 
-    private static func safeID(_ s: String) -> Bool {
-        !s.isEmpty && s.utf8.count <= 256 && s.utf8.allSatisfy {
-            (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || [33, 45, 95].contains($0)
-        }
-    }
 }

@@ -1,21 +1,30 @@
+import Foundation
+
 /// Local review data for a staged copy plan. Constructing it does not open a
 /// journal, read a file, contact a provider, or grant consent.
-public struct TransferPlanReview: Equatable {
-    public struct Resource: Equatable {
+public struct TransferPlanReview: Equatable, Encodable {
+    public struct Resource: Equatable, Encodable {
         public let objectKey: String
         public let byteCount: Int
+        public let sha256: String
     }
 
     let exactPlan: TransferPlan
 
-    public var destination: TransferDestination { exactPlan.destination }
+    // Serialize the local projection, not the spool directories or an approval.
+    private enum CodingKeys: String, CodingKey { case planID, destination, resources, totalBytes }
+
+    public let planID: UUID
+    public let destination: TransferDestination
     public let resources: [Resource]
     public let totalBytes: Int
 
     public init(plan: TransferPlan) throws {
         self.totalBytes = try TransferPlanValidation.totalBytes(of: plan)
         self.exactPlan = plan
-        self.resources = plan.originals.map { Resource(objectKey: $0.objectKey, byteCount: $0.byteCount) }
+        self.planID = plan.id
+        self.destination = plan.destination
+        self.resources = plan.originals.map { Resource(objectKey: $0.objectKey, byteCount: $0.byteCount, sha256: $0.sha256) }
     }
 }
 

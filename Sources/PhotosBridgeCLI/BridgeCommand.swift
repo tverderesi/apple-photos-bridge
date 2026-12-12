@@ -19,6 +19,8 @@ import Glibc
                 FileHandle.standardOutput.write(bytes + Data([10]))
             }
             switch args {
+            case ["review-copy-plan"]:
+                try output(LocalCopyPlanPreview.read(from: .standardInput))
             case ["status"]:
                 try output(browser.status())
             case ["authorize"]:
@@ -39,9 +41,11 @@ import Glibc
                         resource: OriginalResource(index: index, kind: kind, contentType: args[6]))
                     try output(await library.stage(selected, in: URL(fileURLWithPath: args[7], isDirectory: true)))
                 } else {
-                    fail("Usage: photos-bridge status | authorize | albums OFFSET LIMIT | photos ALBUM_ID OFFSET LIMIT | plan ALBUM_ID | stage --confirm-local-copy ALBUM_ID PHOTO_ID INDEX KIND CONTENT_TYPE DIRECTORY", code: 2)
+                    fail("Usage: photos-bridge status | authorize | albums OFFSET LIMIT | photos ALBUM_ID OFFSET LIMIT | plan ALBUM_ID | review-copy-plan < MANIFEST.json | stage --confirm-local-copy ALBUM_ID PHOTO_ID INDEX KIND CONTENT_TYPE DIRECTORY", code: 2)
                 }
             }
+        } catch is LocalCopyPlanPreview.InvalidManifest {
+            fail("Invalid staged copy manifest (expected JSON, up to 1 MiB).", code: 1)
         } catch let error as LibraryError {
             fail(error.rawValue, code: 1)
         } catch let error as InventoryError {

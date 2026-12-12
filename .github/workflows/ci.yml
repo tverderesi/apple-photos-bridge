@@ -22,6 +22,7 @@ jobs:
           bin="$(swift build -c release --show-bin-path)/photos-bridge"
           "$bin" 2>usage.txt && exit 1
           grep -F 'Usage: photos-bridge' usage.txt
+          python3 Tests/CLI/test_review_copy_plan.py "$bin"
       - name: Package the unsigned test app
         if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
         run: |

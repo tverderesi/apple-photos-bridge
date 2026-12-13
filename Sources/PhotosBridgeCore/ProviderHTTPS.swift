@@ -19,13 +19,15 @@ public final class ProviderHTTPS {
     }
 
     private let session: URLSession
-    public init() {
+    public init() { self.session = Self.makeSession() }
+
+    static func makeSession() -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.httpShouldSetCookies = false
         config.httpCookieStorage = nil
         config.urlCredentialStorage = nil
         config.urlCache = nil
-        self.session = URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
+        return URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
     }
 
     deinit { session.invalidateAndCancel() }
